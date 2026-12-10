@@ -1,3 +1,7 @@
+-- Name: Mulisa Israel Jakes
+-- Student ID: 20252SEN228
+-- Group: B
+-- Project: MineHub
 -- Create the PDB
 CREATE PLUGGABLE DATABASE b_228_jakes_minehub_db
   ADMIN USER pdb_tmp IDENTIFIED BY tmp123
