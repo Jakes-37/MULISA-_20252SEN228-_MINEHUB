@@ -75,7 +75,7 @@ CREATE TABLE equipment_inspections (
 
 
 -- 5. SAFETY_INCIDENTS
---    data_source marks rows as SYNTHETIC (generated) or MSHA (real).
+--    data_source marks rows as SYNTHETIC or MSHA (real).
 
 CREATE TABLE safety_incidents (
   incident_id        NUMBER(10)    DEFAULT seq_safety_incidents.NEXTVAL,
