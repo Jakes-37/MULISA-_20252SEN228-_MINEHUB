@@ -98,3 +98,8 @@ SELECT * FROM vw_incident_summary          ORDER BY mine_code, severity_level;
 SELECT * FROM vw_equipment_health          WHERE ROWNUM <= 10;
 SELECT * FROM vw_grafana_overdue_alerts    WHERE ROWNUM <= 10;
 SELECT * FROM vw_active_mines;
+
+
+--Test to Show the protection working (each statement must fail):
+-- UPDATE vw_grafana_overdue_alerts SET risk_score = 99;                 -- ORA-42399
+-- UPDATE vw_active_mines SET status = 'CLOSED' WHERE ROWNUM = 1;        -- ORA-01402
