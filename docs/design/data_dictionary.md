@@ -1,213 +1,239 @@
-# MINEHUB: Oracle PL/SQL Database Data Dictionary & Schema Specification
+# MINEHUB: Data Dictionary and Schema Specification
 
-## 1. System Overview & Data Architecture
+Author: Mulisa Israel Jakes | Student ID: 20252SEN228 | Group: B | Project: MineHub
 
-The **MINEHUB Data Dictionary** provides a comprehensive technical specification of the relational schema, constraints, data types, and PL/SQL integration interfaces for the MINEHUB Mining Site Operations & Heavy Equipment Safety Tracking System. 
+This file matches `database/ddl/01_create_tables.sql` and `02_constraints.sql` exactly (Oracle Database 21c XE, pluggable database `b_20252sen228_jakes_minehub_db`, owner `jakes_admin`). If the DDL changes, this file must change too.
 
-Designed for implementation in an **Oracle 19c/21c Database Engine**, the architecture supports automated Risk-Based Inspection (RBI) scoring, real-time overdue inspection tracking, and live Grafana dashboard alerting.
+## 1. Overview
 
-### 1.1 Global Database Naming Conventions
-* **Table Names**: UPPERCASE, pluralized nouns (`MINES`, `EQUIPMENT`, `EQUIPMENT_INSPECTIONS`, `SAFETY_INCIDENTS`, `GRAFANA_ALERT_LOGS`).
-* **Column Names**: lowercase with underscores (`mine_id`, `equipment_code`, `next_inspection_due`).
-* **Primary Key Constraint Naming**: `PK_<TABLE_NAME>` (e.g., `PK_MINES`).
-* **Foreign Key Constraint Naming**: `FK_<CHILD_TABLE>_<PARENT_TABLE>` (e.g., `FK_EQUIPMENT_MINES`).
-* **Check Constraint Naming**: `CK_<TABLE_NAME>_<COLUMN_NAME>` (e.g., `CK_EQUIPMENT_STATUS`).
-* **Unique Constraint Naming**: `UK_<TABLE_NAME>_<COLUMN_NAME>` (e.g., `UK_EQUIPMENT_CODE`).
+The schema has **6 tables**, **5 sequences** and **5 views**. Tables are stored in tablespace `MINEHUB_DATA`; primary and unique key indexes are stored in `MINEHUB_IDX`.
 
----
+### 1.1 Naming conventions
 
-## 2. Global Entity Inventory
+| Object | Convention | Example |
+|---|---|---|
+| Table | UPPERCASE, plural noun | `EQUIPMENT_INSPECTIONS` |
+| Column | lowercase with underscores | `next_inspection_due` |
+| Sequence | `seq_<table>` | `seq_mines` |
+| NOT NULL | `nn_<table>_<column>` | `nn_mines_mine_code` |
+| Primary key | `pk_<table>` | `pk_mines` |
+| Unique | `uq_<table>_<column>` | `uq_mines_mine_code` |
+| Check | `ck_<table>_<column>` | `ck_mines_status` |
+| Foreign key | `fk_<child>_<parent>` | `fk_equipment_mines` |
+| View | `vw_<purpose>` | `vw_active_mines` |
 
-The MINEHUB database consists of five primary relational tables and four supporting database objects (views, functions, procedures, and triggers).
+No constraint has a system-generated name (`SYS_C...`).
 
-| Table / Object Name | Entity Type | Primary Function & Business Purpose | Record Volume Range |
-|---|---|---|---|
-| `MINES` | Master Entity | Stores active and inactive mining site locations, environment severity factors, and regional classifications. | 10 – 50 sites |
-| `EQUIPMENT` | Master Entity | Tracks heavy machinery assets, dynamic RBI risk scores, inspection cadences, and operational availability states. | 200 – 1,000 assets |
-| `EQUIPMENT_INSPECTIONS` | Transactional Entity | Records completed physical field inspections, diagnostic ratings, inspector codes, and maintenance notes. | 5,000 – 50,000 logs |
-| `SAFETY_INCIDENTS` | Transactional Entity | Logs workplace accidents, mechanical failures, hazard severity levels, and injury metrics. | 500 – 5,000 reports |
-| `GRAFANA_ALERT_LOGS` | System Log Entity | Captures real-time overdue inspection alerts and severity states generated for Grafana dashboard visualization. | 1,000 – 20,000 alerts |
-| `VW_GRAFANA_OVERDUE_ALERTS` | Database View | Calculates real-time date math (`SYSDATE - next_inspection_due`) for active visual monitoring panels. | Dynamic (Read-Only) |
-| `FN_CALCULATE_RBI_SCORE` | PL/SQL Stored Function | Computes dynamic numerical risk scores ($1\text{--}100$) and assigns inspection intervals ($7\text{--}30$ days). | Executed on demand/trigger |
-| `SP_PROCESS_OVERDUE_INSPECTIONS` | PL/SQL Stored Procedure | Batch scans active machinery for passed due dates, updates statuses, and writes alert log entries. | Scheduled daily / batch |
-| `TRG_INCIDENT_OVERRIDE` | PL/SQL Trigger | Intercepts high-severity incident entries to force fleet-wide re-inspections across affected mine units. | Event-driven (AFTER INSERT) |
+## 2. Table inventory
 
----
+| Table | Type | Purpose | Rows loaded (Phase IV) |
+|---|---|---|---:|
+| `MINE_TYPES` | Lookup | Lookup table of mine types and their risk weight (removes the mine_type -> severity factor dependency from MINES, 3NF). | 3 |
+| `MINES` | Master | Mining sites. Each mine has one mine type. | 8 (synthetic) |
+| `EQUIPMENT` | Master | Machines used at the mines, with their risk score and inspection schedule. | 200 (synthetic, built from the CSV) |
+| `EQUIPMENT_INSPECTIONS` | Transaction | One row per inspection of a machine, including the telemetry readings from the source CSV. | 10,000 (real CSV) |
+| `SAFETY_INCIDENTS` | Transaction | Safety incidents at a mine, optionally linked to a machine. | 150 (synthetic) |
+| `GRAFANA_ALERT_LOGS` | Log | Overdue-inspection alerts shown in Grafana. | 188 at load time (depends on the load date) |
 
-## 3. Detailed Data Dictionary by Entity
+Source data: the real equipment CSV (10,000 rows) feeds `EQUIPMENT_INSPECTIONS`. Mines, machines, incidents and alerts are synthetic (`data_source = 'SYNTHETIC'`).
 
-### 3.1 Entity: `MINES`
-* **Description**: Holds master records for mining concessions, operating sites, geographic regions, and mining environment types. The environment type determines the baseline severity factor used in RBI risk calculations.
-* **Primary Key**: `mine_id`
+## 3. Tables and columns
 
-#### Column Specifications
-| Column Name | Data Type & Length | Nullable | Key | Default Value | Business Rules & Description |
+Key legend: PK primary key, FK foreign key, UQ unique, CK check, UQ* part of the composite unique key `(equipment_id, inspection_date)`.
+
+### 3.1 `MINE_TYPES`
+
+Lookup table of mine types and their risk weight (removes the mine_type -> severity factor dependency from MINES, 3NF).
+
+| Column | Data type | Null? | Key | Default | Description |
 |---|---|:---:|:---:|---|---|
-| `mine_id` | `NUMBER(10,0)` | **NOT NULL** | **PK** | `SEQ_MINES.NEXTVAL` | Unique surrogate primary key identifying each mine site. |
-| `mine_code` | `VARCHAR2(20)` | **NOT NULL** | **UK** | None | Unique alphanumeric site identifier (e.g., `MINE-RUT-01`, `MINE-RWA-02`). |
-| `mine_name` | `VARCHAR2(100)` | **NOT NULL** | None | None | Full commercial or geographic name of the mining site (e.g., `Rutongo Tantalite Mine`). |
-| `location_region` | `VARCHAR2(50)` | **NOT NULL** | None | None | Province or administrative region (e.g., `Northern Province`, `Kigali Sector`). |
-| `environment_type` | `VARCHAR2(20)` | **NOT NULL** | None | `'SURFACE'` | Operating environment category. Must be one of: `'UNDERGROUND'`, `'OPEN_PIT'`, `'SURFACE'`. |
-| `environment_factor` | `NUMBER(3,0)` | **NOT NULL** | None | `5` | Severity risk weight added to RBI scoring: Underground = `20`, Open Pit = `10`, Surface = `5`. |
-| `operational_status` | `VARCHAR2(20)` | **NOT NULL** | None | `'ACTIVE'` | Site operating status. Must be one of: `'ACTIVE'`, `'SUSPENDED'`, `'CLOSED'`. |
-| `created_at` | `TIMESTAMP` | **NOT NULL** | None | `CURRENT_TIMESTAMP` | System timestamp when the mine record was initially created. |
+| `mine_type` | `VARCHAR2(20)` | NOT NULL | PK | - | Mine type code: UNDERGROUND, OPEN_PIT or SURFACE. |
+| `type_description` | `VARCHAR2(100)` | NOT NULL | - | - | Plain-language description of the mine type. |
+| `env_severity_factor` | `NUMBER(3)` | NOT NULL | CK | - | Risk weight used in RBI scoring (1 to 100). Loaded values: UNDERGROUND 20, OPEN_PIT 10, SURFACE 5. |
 
----
+Constraints:
 
-### 3.2 Entity: `EQUIPMENT`
-* **Description**: Central registry for heavy mining machinery (e.g., haul trucks, ventilation fans, crushers, drill rigs). Stores dynamic risk scores, next inspection due dates, and operational status states.
-* **Primary Key**: `equipment_id`
-* **Foreign Key**: `mine_id` references `MINES(mine_id)`
+| Name | Type | Rule |
+|---|---|---|
+| `pk_mine_types` | PRIMARY KEY | `mine_type` |
+| `ck_mine_types_env_factor` | CHECK | `env_severity_factor BETWEEN 1 AND 100` |
 
-#### Column Specifications
-| Column Name | Data Type & Length | Nullable | Key | Default Value | Business Rules & Description |
+### 3.2 `MINES`
+
+Mining sites. Each mine has one mine type.
+
+| Column | Data type | Null? | Key | Default | Description |
 |---|---|:---:|:---:|---|---|
-| `equipment_id` | `NUMBER(10,0)` | **NOT NULL** | **PK** | `SEQ_EQUIPMENT.NEXTVAL` | Unique surrogate primary key identifying each machinery asset. |
-| `equipment_code` | `VARCHAR2(30)` | **NOT NULL** | **UK** | None | Unique serial or asset code (e.g., `EQ-CAT-777D-004`, `EQ-FAN-UG-012`). |
-| `equipment_type` | `VARCHAR2(50)` | **NOT NULL** | None | None | Machinery category (e.g., `'HAUL_TRUCK'`, `'VENTILATION_FAN'`, `'EXCAVATOR'`, `'DRILL_RIG'`). |
-| `model_number` | `VARCHAR2(50)` | **NOT NULL** | None | None | Manufacturer model designation (e.g., `Caterpillar 777D`, `Joy Mining WX-12`). |
-| `manufacture_year` | `NUMBER(4,0)` | **NOT NULL** | None | None | Year of manufacture (must be between 1980 and current year). Used in age calculation. |
-| `mine_id` | `NUMBER(10,0)` | **NOT NULL** | **FK** | None | Foreign key linking the machine to its assigned operating mine site (`MINES.mine_id`). |
-| `risk_score` | `NUMBER(5,2)` | **NOT NULL** | None | `20.00` | Dynamic RBI Risk Score ($1.00\text{--}100.00$) calculated by `FN_CALCULATE_RBI_SCORE`. |
-| `inspection_interval_days` | `NUMBER(3,0)` | **NOT NULL** | None | `30` | Calculated inspection cadence in days ($7$, $15$, or $30$ days based on risk score). |
-| `last_inspection_date` | `DATE` | NULL | None | NULL | Date of the most recently completed physical field inspection. |
-| `next_inspection_due` | `DATE` | **NOT NULL** | None | `SYSDATE + 30` | Target deadline for the next mandatory physical safety check. |
-| `current_status` | `VARCHAR2(25)` | **NOT NULL** | None | `'OPERATIONAL'` | Current asset state: `'OPERATIONAL'`, `'INSPECTION_OVERDUE'`, `'UNDER_REPAIR'`, `'OUT_OF_SERVICE'`. |
-| `updated_at` | `TIMESTAMP` | **NOT NULL** | None | `CURRENT_TIMESTAMP` | System timestamp of the latest state or risk score update. |
+| `mine_id` | `NUMBER(10)` | NOT NULL | PK | `seq_mines.NEXTVAL` | Surrogate primary key. |
+| `mine_code` | `VARCHAR2(20)` | NOT NULL | UQ,CK | - | Business code of the mine, must be upper case (e.g. MN-001). |
+| `mine_name` | `VARCHAR2(100)` | NOT NULL | - | - | Name of the mine. |
+| `location` | `VARCHAR2(100)` | NOT NULL | - | - | Location of the mine. |
+| `mine_type` | `VARCHAR2(20)` | NOT NULL | FK | `'SURFACE'` | Type of mine, references MINE_TYPES. |
+| `status` | `VARCHAR2(20)` | NOT NULL | CK | `'ACTIVE'` | ACTIVE, SUSPENDED or CLOSED. |
 
----
+Constraints:
 
-### 3.3 Entity: `EQUIPMENT_INSPECTIONS`
-* **Description**: Transactional table capturing every completed physical field inspection. Logs diagnostic ratings, inspector credentials, diagnostic measurements, and inspector comments.
-* **Primary Key**: `inspection_id`
-* **Foreign Key**: `equipment_id` references `EQUIPMENT(equipment_id)`
+| Name | Type | Rule |
+|---|---|---|
+| `pk_mines` | PRIMARY KEY | `mine_id` |
+| `uq_mines_mine_code` | UNIQUE | `mine_code` |
+| `ck_mines_mine_code` | CHECK | `mine_code = UPPER(mine_code)` |
+| `ck_mines_status` | CHECK | `status IN ('ACTIVE','SUSPENDED','CLOSED')` |
+| `fk_mines_mine_types` | FOREIGN KEY | `mine_type -> MINE_TYPES(mine_type), NO ACTION` |
 
-#### Column Specifications
-| Column Name | Data Type & Length | Nullable | Key | Default Value | Business Rules & Description |
+### 3.3 `EQUIPMENT`
+
+Machines used at the mines, with their risk score and inspection schedule.
+
+| Column | Data type | Null? | Key | Default | Description |
 |---|---|:---:|:---:|---|---|
-| `inspection_id` | `NUMBER(12,0)` | **NOT NULL** | **PK** | `SEQ_INSPECTIONS.NEXTVAL` | Unique surrogate primary key identifying each inspection log. |
-| `equipment_id` | `NUMBER(10,0)` | **NOT NULL** | **FK** | None | Foreign key linking the inspection record to the specific asset (`EQUIPMENT.equipment_id`). |
-| `inspection_date` | `TIMESTAMP` | **NOT NULL** | None | `CURRENT_TIMESTAMP` | Exact timestamp when the physical inspection was performed. |
-| `inspector_code` | `VARCHAR2(20)` | **NOT NULL** | None | None | Badge or employee code of the certified Field Safety Inspector (e.g., `INSP-7842`). |
-| `result_status` | `VARCHAR2(20)` | **NOT NULL** | None | None | Diagnostic outcome: `'PASSED'`, `'MINOR_DEFECT'`, or `'CRITICAL_FAIL'`. |
-| `operating_hours` | `NUMBER(8,1)` | **NOT NULL** | None | `0.0` | Accumulated engine operating hours logged at the time of inspection. |
-| `temperature_reading_c` | `NUMBER(5,1)` | NULL | None | NULL | Sensor/thermal camera reading in Celsius (used for overheating diagnostics). |
-| `vibration_score` | `NUMBER(4,2)` | NULL | None | NULL | Mechanical vibration amplitude index ($0.00\text{--}10.00$). |
-| `inspector_comments` | `VARCHAR2(500)` | NULL | None | NULL | Detailed technical observations, defect descriptions, or maintenance recommendations. |
+| `equipment_id` | `NUMBER(10)` | NOT NULL | PK | `seq_equipment.NEXTVAL` | Surrogate primary key. |
+| `equipment_code` | `VARCHAR2(30)` | NOT NULL | UQ | - | Business code of the machine (e.g. EQ-001). |
+| `mine_id` | `NUMBER(10)` | NOT NULL | FK | - | Mine where the machine works, references MINES. |
+| `equipment_name` | `VARCHAR2(100)` | NOT NULL | - | - | Name of the machine. |
+| `equipment_type` | `VARCHAR2(30)` | NOT NULL | CK | - | HAUL_TRUCK, EXCAVATOR, VENTILATION_FAN, CRUSHER, DRILL_RIG or CONVEYOR_BELT. |
+| `model_number` | `VARCHAR2(50)` | NULL | - | - | Manufacturer model, optional. |
+| `purchase_date` | `DATE` | NULL | - | - | Date the machine was bought, optional. |
+| `baseline_interval_days` | `NUMBER(3)` | NOT NULL | CK | - | Standard days between inspections: 7, 15 or 30. |
+| `risk_score` | `NUMBER(3)` | NOT NULL | CK | - | Risk score from 1 to 100 (whole number). |
+| `current_status` | `VARCHAR2(25)` | NOT NULL | CK | `'OPERATIONAL'` | OPERATIONAL, INSPECTION_OVERDUE, UNDER_REPAIR or OUT_OF_SERVICE. |
+| `last_inspection_date` | `DATE` | NULL | - | - | Date of the latest inspection, NULL if never inspected. |
+| `next_inspection_due` | `DATE` | NOT NULL | CK | - | Date the next inspection is due; must not be before last_inspection_date. |
 
----
+Constraints:
 
-### 3.4 Entity: `SAFETY_INCIDENTS`
-* **Description**: Records workplace safety incidents, mechanical breakdowns, structural failures, and near-miss hazards occurring at mine sites. Used to calculate historical failure rates and trigger emergency cascade overrides.
-* **Primary Key**: `incident_id`
-* **Foreign Keys**: `mine_id` references `MINES(mine_id)`, `equipment_id` references `EQUIPMENT(equipment_id)`
+| Name | Type | Rule |
+|---|---|---|
+| `pk_equipment` | PRIMARY KEY | `equipment_id` |
+| `uq_equipment_equipment_code` | UNIQUE | `equipment_code` |
+| `ck_equipment_equipment_type` | CHECK | `equipment_type IN ('HAUL_TRUCK','EXCAVATOR','VENTILATION_FAN','CRUSHER','DRILL_RIG','CONVEYOR_BELT')` |
+| `ck_equipment_baseline_days` | CHECK | `baseline_interval_days IN (7,15,30)` |
+| `ck_equipment_risk_score` | CHECK | `risk_score BETWEEN 1 AND 100` |
+| `ck_equipment_current_status` | CHECK | `current_status IN ('OPERATIONAL','INSPECTION_OVERDUE','UNDER_REPAIR','OUT_OF_SERVICE')` |
+| `ck_equipment_next_due` | CHECK | `last_inspection_date IS NULL OR next_inspection_due >= last_inspection_date` |
+| `fk_equipment_mines` | FOREIGN KEY | `mine_id -> MINES(mine_id), NO ACTION` |
 
-#### Column Specifications
-| Column Name | Data Type & Length | Nullable | Key | Default Value | Business Rules & Description |
+### 3.4 `EQUIPMENT_INSPECTIONS`
+
+One row per inspection of a machine, including the telemetry readings from the source CSV.
+
+| Column | Data type | Null? | Key | Default | Description |
 |---|---|:---:|:---:|---|---|
-| `incident_id` | `NUMBER(10,0)` | **NOT NULL** | **PK** | `SEQ_INCIDENTS.NEXTVAL` | Unique surrogate primary key identifying each safety incident report. |
-| `mine_id` | `NUMBER(10,0)` | **NOT NULL** | **FK** | None | Foreign key linking the incident to the mine site (`MINES.mine_id`). |
-| `equipment_id` | `NUMBER(10,0)` | NULL | **FK** | NULL | Optional foreign key linking the incident to a specific machine (`EQUIPMENT.equipment_id`). |
-| `incident_date` | `TIMESTAMP` | **NOT NULL** | None | `CURRENT_TIMESTAMP` | Exact date and time when the incident occurred or was reported. |
-| `severity_level` | `VARCHAR2(15)` | **NOT NULL** | None | None | Classification level: `'LOW'`, `'MEDIUM'`, `'HIGH'`, or `'CRITICAL'`. |
-| `incident_category` | `VARCHAR2(50)` | **NOT NULL** | None | None | Category (e.g., `'MECHANICAL_FAILURE'`, `'COLLISION'`, `'VENTILATION_LOSS'`, `'NEAR_MISS'`). |
-| `injuries_count` | `NUMBER(3,0)` | **NOT NULL** | None | `0` | Number of personnel injuries resulting from the incident. Must be $\ge 0$. |
-| `incident_description` | `VARCHAR2(1000)` | **NOT NULL** | None | None | Complete narrative of the event, immediate root causes, and safety actions taken. |
+| `inspection_id` | `NUMBER(10)` | NOT NULL | PK | `seq_equipment_inspections.NEXTVAL` | Surrogate primary key. |
+| `equipment_id` | `NUMBER(10)` | NOT NULL | FK,UQ* | - | Inspected machine, references EQUIPMENT. |
+| `inspection_date` | `DATE` | NOT NULL | UQ* | - | Date of the inspection. Together with equipment_id it is unique (one inspection per machine per day). |
+| `inspector_code` | `VARCHAR2(20)` | NOT NULL | - | - | Anonymous inspector badge (no personal name stored). |
+| `result_status` | `VARCHAR2(20)` | NOT NULL | CK | - | PASSED, MINOR_DEFECT or CRITICAL_FAIL. |
+| `defect_notes` | `VARCHAR2(500)` | NULL | - | - | Free-text notes about the defect, optional. |
+| `telemetry_temperature_c` | `NUMBER(6,1)` | NULL | CK | - | Process temperature in degrees Celsius (-50 to 300). |
+| `rotational_speed_rpm` | `NUMBER(6)` | NULL | CK | - | Rotational speed in rpm, greater than 0. |
+| `torque_nm` | `NUMBER(6,1)` | NULL | CK | - | Torque in Nm, 0 or more. |
+| `tool_wear_min` | `NUMBER(5)` | NULL | CK | - | Tool wear in minutes, 0 or more. |
+| `source_udi` | `NUMBER(5)` | NULL | UQ | - | UDI of the source CSV row; unique, so a row cannot be loaded twice. |
 
----
+Constraints:
 
-### 3.5 Entity: `GRAFANA_ALERT_LOGS`
-* **Description**: System log table populated by automated PL/SQL procedures. Serves as the data store for historical and active Grafana monitoring alerts generated when machinery inspections become overdue.
-* **Primary Key**: `alert_id`
-* **Foreign Key**: `equipment_id` references `EQUIPMENT(equipment_id)`
+| Name | Type | Rule |
+|---|---|---|
+| `pk_equipment_inspections` | PRIMARY KEY | `inspection_id` |
+| `uq_equipment_inspections_source_udi` | UNIQUE | `source_udi` |
+| `uq_equipment_inspections_equip_date` | UNIQUE | `(equipment_id, inspection_date)` |
+| `ck_inspections_result_status` | CHECK | `result_status IN ('PASSED','MINOR_DEFECT','CRITICAL_FAIL')` |
+| `ck_inspections_temperature` | CHECK | `telemetry_temperature_c BETWEEN -50 AND 300` |
+| `ck_inspections_rpm` | CHECK | `rotational_speed_rpm > 0` |
+| `ck_inspections_torque` | CHECK | `torque_nm >= 0` |
+| `ck_inspections_tool_wear` | CHECK | `tool_wear_min >= 0` |
+| `fk_equipment_inspections_equipment` | FOREIGN KEY | `equipment_id -> EQUIPMENT(equipment_id), ON DELETE CASCADE` |
 
-#### Column Specifications
-| Column Name | Data Type & Length | Nullable | Key | Default Value | Business Rules & Description |
+### 3.5 `SAFETY_INCIDENTS`
+
+Safety incidents at a mine, optionally linked to a machine.
+
+| Column | Data type | Null? | Key | Default | Description |
 |---|---|:---:|:---:|---|---|
-| `alert_id` | `NUMBER(12,0)` | **NOT NULL** | **PK** | `SEQ_ALERTS.NEXTVAL` | Unique surrogate primary key for each generated alert event. |
-| `equipment_id` | `NUMBER(10,0)` | **NOT NULL** | **FK** | None | Foreign key identifying the overdue machine (`EQUIPMENT.equipment_id`). |
-| `alert_timestamp` | `TIMESTAMP` | **NOT NULL** | None | `CURRENT_TIMESTAMP` | Timestamp when the alert was triggered by the system. |
-| `days_overdue` | `NUMBER(4,0)` | **NOT NULL** | None | None | Number of elapsed days past `next_inspection_due` (`TRUNC(SYSDATE) - TRUNC(due_date)`). |
-| `alert_level` | `VARCHAR2(15)` | **NOT NULL** | None | None | Visual alert classification: `'WARNING'` ($1\text{--}14$ days) or `'CRITICAL'` ($>14$ days). |
-| `alert_status` | `VARCHAR2(15)` | **NOT NULL** | None | `'ACTIVE'` | Current state of the alert: `'ACTIVE'`, `'ACKNOWLEDGED'`, or `'RESOLVED'`. |
-| `resolved_at` | `TIMESTAMP` | NULL | None | NULL | Timestamp when the overdue inspection was completed and the alert resolved. |
+| `incident_id` | `NUMBER(10)` | NOT NULL | PK | `seq_safety_incidents.NEXTVAL` | Surrogate primary key. |
+| `mine_id` | `NUMBER(10)` | NOT NULL | FK | - | Mine where the incident happened, references MINES. |
+| `equipment_id` | `NUMBER(10)` | NULL | FK | - | Machine involved, optional; set to NULL if the machine is deleted. |
+| `incident_date` | `DATE` | NOT NULL | - | - | Date of the incident. |
+| `severity_level` | `VARCHAR2(15)` | NOT NULL | CK | - | LOW, MEDIUM, HIGH or CRITICAL. |
+| `incident_category` | `VARCHAR2(30)` | NOT NULL | CK | - | MECHANICAL_FAILURE, ELECTRICAL_HAZARD, STRUCTURAL_DEFECT, OPERATOR_ERROR or OVERHEATING. |
+| `injuries_count` | `NUMBER(4)` | NOT NULL | CK | `0` | Number of injuries, 0 or more. |
+| `description` | `VARCHAR2(500)` | NOT NULL | - | - | Description of the incident. |
+| `data_source` | `VARCHAR2(15)` | NOT NULL | CK | `'SYNTHETIC'` | SYNTHETIC or MSHA (allowed values). All loaded rows are SYNTHETIC. |
 
----
+Constraints:
 
-## 4. Referential Integrity & Relationship Matrix
+| Name | Type | Rule |
+|---|---|---|
+| `pk_safety_incidents` | PRIMARY KEY | `incident_id` |
+| `ck_incidents_severity` | CHECK | `severity_level IN ('LOW','MEDIUM','HIGH','CRITICAL')` |
+| `ck_incidents_category` | CHECK | `incident_category IN ('MECHANICAL_FAILURE','ELECTRICAL_HAZARD','STRUCTURAL_DEFECT','OPERATOR_ERROR','OVERHEATING')` |
+| `ck_incidents_injuries` | CHECK | `injuries_count >= 0` |
+| `ck_incidents_data_source` | CHECK | `data_source IN ('SYNTHETIC','MSHA')` |
+| `fk_safety_incidents_mines` | FOREIGN KEY | `mine_id -> MINES(mine_id), NO ACTION` |
+| `fk_safety_incidents_equipment` | FOREIGN KEY | `equipment_id -> EQUIPMENT(equipment_id), ON DELETE SET NULL` |
 
-The table below outlines all foreign key constraints, parent-child dependencies, cardinality, and delete enforcement behavior across the schema.
+### 3.6 `GRAFANA_ALERT_LOGS`
 
-| Parent Table | Parent Key | Child Table | Foreign Key Column | Cardinality | Delete Action / Rule | Business Relationship Description |
-|---|---|---|---|:---:|---|---|
-| `MINES` | `mine_id` | `EQUIPMENT` | `mine_id` | 1 : N | `ON DELETE RESTRICT` | A mine site hosts many equipment assets. A mine cannot be deleted if active equipment exists. |
-| `EQUIPMENT` | `equipment_id` | `EQUIPMENT_INSPECTIONS` | `equipment_id` | 1 : N | `ON DELETE CASCADE` | Equipment has many historical inspection logs. Deleting an asset removes its inspection history. |
-| `MINES` | `mine_id` | `SAFETY_INCIDENTS` | `mine_id` | 1 : N | `ON DELETE RESTRICT` | A mine site logs many safety incidents. Mines with historical incidents cannot be purged. |
-| `EQUIPMENT` | `equipment_id` | `SAFETY_INCIDENTS` | `equipment_id` | 0..1 : N | `ON DELETE SET NULL` | Incidents may link to a specific asset. If asset is removed, incident log preserves site record. |
-| `EQUIPMENT` | `equipment_id` | `GRAFANA_ALERT_LOGS` | `equipment_id` | 1 : N | `ON DELETE CASCADE` | Equipment generates many overdue alert logs over time. Alerts cascade delete with asset. |
+Overdue-inspection alerts shown in Grafana.
 
----
+| Column | Data type | Null? | Key | Default | Description |
+|---|---|:---:|:---:|---|---|
+| `alert_id` | `NUMBER(10)` | NOT NULL | PK | `seq_grafana_alert_logs.NEXTVAL` | Surrogate primary key. |
+| `equipment_id` | `NUMBER(10)` | NOT NULL | FK | - | Overdue machine, references EQUIPMENT. |
+| `alert_timestamp` | `TIMESTAMP(6)` | NOT NULL | - | `CURRENT_TIMESTAMP` | When the alert was raised. |
+| `alert_level` | `VARCHAR2(15)` | NOT NULL | CK | - | WARNING (1 to 14 days overdue) or CRITICAL (over 14 days). |
+| `days_overdue` | `NUMBER(4)` | NOT NULL | - | - | Days overdue when the alert was raised (snapshot). |
+| `alert_status` | `VARCHAR2(15)` | NOT NULL | CK | `'ACTIVE'` | ACTIVE, ACKNOWLEDGED or RESOLVED. |
 
-## 5. Summary of Database Constraints & Domain Validations
+Constraints:
 
-### 5.1 Primary & Unique Key Constraints
-* `PK_MINES`: Primary Key on `MINES(mine_id)`
-* `UK_MINES_CODE`: Unique Key on `MINES(mine_code)`
-* `PK_EQUIPMENT`: Primary Key on `EQUIPMENT(equipment_id)`
-* `UK_EQUIPMENT_CODE`: Unique Key on `EQUIPMENT(equipment_code)`
-* `PK_INSPECTIONS`: Primary Key on `EQUIPMENT_INSPECTIONS(inspection_id)`
-* `PK_INCIDENTS`: Primary Key on `SAFETY_INCIDENTS(incident_id)`
-* `PK_ALERT_LOGS`: Primary Key on `GRAFANA_ALERT_LOGS(alert_id)`
+| Name | Type | Rule |
+|---|---|---|
+| `pk_grafana_alert_logs` | PRIMARY KEY | `alert_id` |
+| `ck_alerts_level` | CHECK | `alert_level IN ('WARNING','CRITICAL')` |
+| `ck_alerts_status` | CHECK | `alert_status IN ('ACTIVE','ACKNOWLEDGED','RESOLVED')` |
+| `ck_alerts_level_days` | CHECK | `(alert_level='WARNING' AND days_overdue BETWEEN 1 AND 14) OR (alert_level='CRITICAL' AND days_overdue > 14)` |
+| `fk_grafana_alert_logs_equipment` | FOREIGN KEY | `equipment_id -> EQUIPMENT(equipment_id), ON DELETE CASCADE` |
 
-### 5.2 Check Constraints & Permitted Value Enums
-* `CK_MINES_ENV_TYPE`: `environment_type IN ('UNDERGROUND', 'OPEN_PIT', 'SURFACE')`
-* `CK_MINES_STATUS`: `operational_status IN ('ACTIVE', 'SUSPENDED', 'CLOSED')`
-* `CK_EQUIPMENT_STATUS`: `current_status IN ('OPERATIONAL', 'INSPECTION_OVERDUE', 'UNDER_REPAIR', 'OUT_OF_SERVICE')`
-* `CK_EQUIPMENT_INTERVAL`: `inspection_interval_days IN (7, 15, 30)`
-* `CK_INSPECTION_RESULT`: `result_status IN ('PASSED', 'MINOR_DEFECT', 'CRITICAL_FAIL')`
-* `CK_INCIDENT_SEVERITY`: `severity_level IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')`
-* `CK_INCIDENT_INJURIES`: `injuries_count >= 0`
-* `CK_ALERT_LEVEL`: `alert_level IN ('WARNING', 'CRITICAL')`
-* `CK_ALERT_STATUS`: `alert_status IN ('ACTIVE', 'ACKNOWLEDGED', 'RESOLVED')`
+## 4. Relationships and delete rules
 
----
+Oracle has no `RESTRICT` keyword and no `ON UPDATE CASCADE`. The default rule is **NO ACTION**: Oracle rejects a delete (ORA-02292) or a key change while child rows exist.
 
-## 6. PL/SQL Supporting Objects Specification
+| Parent | Child | FK column | Cardinality | Delete rule | Meaning |
+|---|---|---|:---:|---|---|
+| `MINE_TYPES` | `MINES` | `mine_type` | 1 : N | NO ACTION | A mine type in use cannot be deleted. |
+| `MINES` | `EQUIPMENT` | `mine_id` | 1 : N | NO ACTION | A mine that still has machines cannot be deleted. |
+| `MINES` | `SAFETY_INCIDENTS` | `mine_id` | 1 : N | NO ACTION | A mine with incident history cannot be deleted. |
+| `EQUIPMENT` | `EQUIPMENT_INSPECTIONS` | `equipment_id` | 1 : N | ON DELETE CASCADE | Deleting a machine deletes its inspections. |
+| `EQUIPMENT` | `GRAFANA_ALERT_LOGS` | `equipment_id` | 1 : N | ON DELETE CASCADE | Deleting a machine deletes its alerts. |
+| `EQUIPMENT` | `SAFETY_INCIDENTS` | `equipment_id` | 0..1 : N | ON DELETE SET NULL | Deleting a machine keeps its incidents; `equipment_id` becomes NULL. |
 
-### 6.1 Database View: `VW_GRAFANA_OVERDUE_ALERTS`
-* **Purpose**: Serves as the primary SQL data source for Grafana dashboard panels. Evaluates date arithmetic dynamically upon read.
-* **SQL Query Structure**:
-  ```sql
-  CREATE OR REPLACE VIEW VW_GRAFANA_OVERDUE_ALERTS AS
-  SELECT 
-      e.equipment_id,
-      e.equipment_code,
-      e.equipment_type,
-      m.mine_name,
-      m.location_region,
-      e.risk_score,
-      e.next_inspection_due,
-      TRUNC(SYSDATE) - TRUNC(e.next_inspection_due) AS days_overdue,
-      CASE 
-          WHEN (TRUNC(SYSDATE) - TRUNC(e.next_inspection_due)) > 14 THEN 'CRITICAL'
-          WHEN (TRUNC(SYSDATE) - TRUNC(e.next_inspection_due)) > 0 THEN 'WARNING'
-          ELSE 'OK'
-      END AS alert_severity,
-      e.current_status
-  FROM EQUIPMENT e
-  JOIN MINES m ON e.mine_id = m.mine_id
-  WHERE e.next_inspection_due < SYSDATE
-    AND e.current_status != 'OUT_OF_SERVICE';
-  ```
+Updating a parent key that has children (for example `UPDATE mines SET mine_id = 99999`) fails with ORA-02292 because no `ON UPDATE CASCADE` exists. Surrogate keys are never changed, so this is acceptable.
 
-### 6.2 Stored Function: `FN_CALCULATE_RBI_SCORE`
-* **Purpose**: Calculates dynamic risk score ($1\text{--}100$) and returns recommended inspection cadence ($7$, $15$, or $30$ days).
-* **Input Parameters**: `p_equipment_id NUMBER`
-* **Return Type**: `NUMBER` (Risk Score)
+## 5. Sequences
 
-### 6.3 Stored Procedure: `SP_PROCESS_OVERDUE_INSPECTIONS`
-* **Purpose**: Executes daily batch scan. Identifies overdue machinery, updates `EQUIPMENT.current_status` to `'INSPECTION_OVERDUE'`, and inserts records into `GRAFANA_ALERT_LOGS`.
+All five sequences use `START WITH 1 INCREMENT BY 1 NOCACHE` and are used as column defaults (`DEFAULT seq_x.NEXTVAL`): `seq_mines`, `seq_equipment`, `seq_equipment_inspections`, `seq_safety_incidents`, `seq_grafana_alert_logs`. `MINE_TYPES` has no sequence because its key is the natural code `mine_type`.
 
-### 6.4 Database Trigger: `TRG_INCIDENT_OVERRIDE`
-* **Event**: `AFTER INSERT ON SAFETY_INCIDENTS`
-* **Purpose**: When an incident with `severity_level IN ('HIGH', 'CRITICAL')` is recorded, automatically updates `EQUIPMENT.current_status = 'INSPECTION_OVERDUE'` for all identical equipment types operating at the same mine site.
+## 6. Views
+
+| View | Purpose | Protection |
+|---|---|---|
+| `VW_EQUIPMENT_OVERVIEW` | Machine details joined with mine information | - |
+| `VW_INCIDENT_SUMMARY_BY_MINE` | Incidents summarised per mine (GROUP BY) | - |
+| `VW_INSPECTION_SUMMARY_BY_TYPE` | Inspection results summarised per equipment type (GROUP BY) | - |
+| `VW_GRAFANA_OVERDUE_ALERTS` | Source for the Grafana dashboard; the dashboard only reads, so changes are blocked | `WITH READ ONLY` |
+| `VW_ACTIVE_MINES` | Only mines with `status = 'ACTIVE'`; an update that would move a row out of the view is rejected (ORA-01402) | `WITH CHECK OPTION` |
+
+## 7. Design decisions
+
+- `alert_level` is stored although it can be derived from `days_overdue`. It is a snapshot taken when the alert was raised, and `ck_alerts_level_days` stops the two from disagreeing.
+- `risk_score` is stored for fast dashboards and is a whole number from 1 to 100.
+- `inspector_code` is an anonymous badge. No inspector name is stored (privacy), so no inspector table is needed.
+- `SAFETY_INCIDENTS` keeps `mine_id` and an optional `equipment_id`, because an incident must keep its site even if the machine is removed.
+- `source_udi` links each inspection to its CSV row and is unique, so the load cannot create duplicates.
+- The 10,000 CSV rows contain 27 rows where `target` disagrees with `failure_type` (9 `No Failure` with target 1, 18 `Random Failures` with target 0). They were kept unchanged.
+
+## 8. Phase V and VI objects
+
+PL/SQL objects (package `pkg_minehub`, functions, procedures, triggers, `HOLIDAYS`, audit tables, roles) are added in Phases V and VI. They are documented in `plsql/README.md` and `docs/phase6_report.pdf`, and are not repeated here.
