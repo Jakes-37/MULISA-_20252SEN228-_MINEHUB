@@ -9,9 +9,9 @@
 SET LINESIZE 200
 SET PAGESIZE 100
 
-
+---------------------------------------------------------------
 -- JOINS
-
+---------------------------------------------------------------
 -- J1. Machine, its mine and the mine type risk factor (3 tables)
 SELECT e.equipment_code, e.equipment_type, m.mine_name, t.mine_type, t.env_severity_factor
 FROM equipment e
@@ -37,9 +37,9 @@ LEFT JOIN equipment e ON e.equipment_id = s.equipment_id
 ORDER BY s.incident_date DESC
 FETCH FIRST 15 ROWS ONLY;
 
-
+---------------------------------------------------------------
 -- GROUP BY
-
+---------------------------------------------------------------
 -- G1. Incidents and injuries per mine
 SELECT m.mine_name, COUNT(*) AS incidents, SUM(s.injuries_count) AS total_injuries
 FROM safety_incidents s
@@ -67,9 +67,9 @@ FROM grafana_alert_logs
 GROUP BY alert_level, alert_status
 ORDER BY alert_level, alert_status;
 
-
+---------------------------------------------------------------
 -- SUBQUERIES
-
+---------------------------------------------------------------
 -- S1. Machines with a risk score above the average
 SELECT equipment_code, risk_score
 FROM equipment
@@ -102,7 +102,13 @@ WHERE i.inspection_date = (SELECT MAX(i2.inspection_date)
 ORDER BY e.equipment_code
 FETCH FIRST 15 ROWS ONLY;
 
-
+---------------------------------------------------------------
 -- VIEWS (list the views, then query each one)
-
+---------------------------------------------------------------
 SELECT view_name FROM user_views ORDER BY view_name;
+
+SELECT * FROM vw_equipment_overview ORDER BY equipment_code FETCH FIRST 10 ROWS ONLY;
+SELECT * FROM vw_incident_summary_by_mine ORDER BY incidents DESC;
+SELECT * FROM vw_inspection_summary_by_type ORDER BY critical_fails DESC;
+SELECT * FROM vw_grafana_overdue_alerts ORDER BY days_overdue DESC FETCH FIRST 10 ROWS ONLY;
+SELECT * FROM vw_active_mines ORDER BY mine_code;
