@@ -4,7 +4,7 @@
 -- Project: MineHub
 -- Create the PDB
 CREATE PLUGGABLE DATABASE b_20252sen228_jakes_minehub_db
-  ADMIN USER pdb_tmp IDENTIFIED BY tmp123
+  ADMIN USER jakes_admin IDENTIFIED BY jakes
   FILE_NAME_CONVERT = ('pdbseed', 'b_20252sen228_jakes_minehub_db');
 
 -- Open it
