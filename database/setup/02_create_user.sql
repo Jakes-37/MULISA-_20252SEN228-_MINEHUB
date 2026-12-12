@@ -4,6 +4,9 @@
 -- Project: MineHub
 ALTER SESSION SET CONTAINER = b_20252sen228_jakes_minehub_db;
 
-CREATE USER jakes_admin IDENTIFIED BY jakes;
+
 GRANT DBA TO jakes_admin;
 GRANT CREATE SESSION TO jakes_admin;
+
+
+SELECT USER AS username, SYS_CONTEXT('USERENV','CON_NAME') AS container FROM dual;
