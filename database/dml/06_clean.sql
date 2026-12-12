@@ -3,10 +3,15 @@
 -- Group: B
 -- Project: MineHub
 -- Script: 06_clean.sql
+-- Run as: jakes_admin in b_20252sen228_jakes_minehub_db
+-- Purpose: clean stg_equipment_readings (text) into stg_equipment_clean (typed),
+--          and record how many rows each step changes in stg_clean_log.
 
 SET SERVEROUTPUT ON
 
-
+---------------------------------------------------------------
+-- 0. Start fresh (safe to re-run)
+---------------------------------------------------------------
 BEGIN
   EXECUTE IMMEDIATE 'DROP TABLE stg_equipment_clean PURGE';
 EXCEPTION WHEN OTHERS THEN
@@ -31,8 +36,10 @@ CREATE TABLE stg_clean_log (
   logged_at    DATE DEFAULT SYSDATE
 ) TABLESPACE minehub_data;
 
+---------------------------------------------------------------
 -- 1. Convert text to proper types (trim spaces and line breaks)
-
+--    A value that cannot be converted becomes NULL (caught in step 3).
+---------------------------------------------------------------
 CREATE TABLE stg_equipment_clean TABLESPACE minehub_data AS
 SELECT
   TO_NUMBER(udi DEFAULT NULL ON CONVERSION ERROR)                    AS udi,
@@ -77,9 +84,9 @@ SELECT 1, 'Convert text to typed columns',
 FROM dual;
 COMMIT;
 
-
+---------------------------------------------------------------
 -- 2. Standardise text values (case and spaces)
-
+---------------------------------------------------------------
 DECLARE
   v_before NUMBER;
   v_n      NUMBER;
@@ -100,10 +107,10 @@ BEGIN
 END;
 /
 
-
+---------------------------------------------------------------
 -- 3. Remove invalid rows (missing or impossible values)
-
-  DECLARE
+---------------------------------------------------------------
+DECLARE
   v_before NUMBER;
   v_after  NUMBER;
 BEGIN
@@ -130,10 +137,10 @@ BEGIN
 END;
 /
 
-
+---------------------------------------------------------------
 -- 4. Remove duplicate UDI (keep one row per UDI)
-
-  DECLARE
+---------------------------------------------------------------
+DECLARE
   v_before NUMBER;
   v_after  NUMBER;
 BEGIN
@@ -151,9 +158,9 @@ BEGIN
 END;
 /
 
-
-  -- 5. Consistency check: target vs failure_type (report only, no delete)
-  
+---------------------------------------------------------------
+-- 5. Consistency check: target vs failure_type (report only, no delete)
+---------------------------------------------------------------
 INSERT INTO stg_clean_log (step_no, step_name, rows_before, rows_after, rows_changed, note)
 SELECT 5, 'Check target vs failure_type',
        COUNT(*), COUNT(*),
@@ -163,8 +170,9 @@ SELECT 5, 'Check target vs failure_type',
 FROM stg_equipment_clean;
 COMMIT;
 
-
--- 6. Results (take your screenshot of these)
+---------------------------------------------------------------
+-- 6. Results 
+---------------------------------------------------------------
 SELECT step_no, step_name, rows_before, rows_after, rows_changed, note
 FROM stg_clean_log
 ORDER BY step_no;
