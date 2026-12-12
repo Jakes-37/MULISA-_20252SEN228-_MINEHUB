@@ -3,19 +3,23 @@
 -- Group: B
 -- Project: MineHub
 -- Script: 07_load_tables.sql
-
+-- Run as: jakes_admin in b_20252sen228_jakes_minehub_db
+-- Purpose: move cleaned data from stg_equipment_clean into the final tables,
+--          parent tables first, then child tables.
+--
 -- Data sources:
 --   EQUIPMENT_INSPECTIONS : 10,000 real CSV rows (one per UDI, source_udi = UDI)
 --   EQUIPMENT             : 200 machines built by grouping the CSV rows, 50 per machine
 --   MINES, SAFETY_INCIDENTS, GRAFANA_ALERT_LOGS : SYNTHETIC (the CSV has no such data)
 --   Inspection dates and inspector codes are generated (the CSV has none).
 --   telemetry_temperature_c = process temperature in Kelvin - 273.15
+--
+-- Run this script ONCE. To run it again, run the reset block at the bottom first.
+-- MINE_TYPES already has 3 rows from 01_create_tables.sql, so it is not loaded here.
 
-
-
-
+---------------------------------------------------------------
 -- 1. MINES (parent, synthetic, 8 rows)
-
+---------------------------------------------------------------
 INSERT INTO mines (mine_code, mine_name, location, mine_type, status)
 SELECT 'MN-001', 'Rulindo Demo Mine',   'Rulindo',   'UNDERGROUND', 'ACTIVE'    FROM dual UNION ALL
 SELECT 'MN-002', 'Rubavu Demo Mine',    'Rubavu',    'OPEN_PIT',    'ACTIVE'    FROM dual UNION ALL
@@ -27,11 +31,11 @@ SELECT 'MN-007', 'Rwamagana Demo Quarry','Rwamagana','SURFACE',     'ACTIVE'    
 SELECT 'MN-008', 'Nyamagabe Demo Mine', 'Nyamagabe', 'OPEN_PIT',    'ACTIVE'    FROM dual;
 COMMIT;
 
-
+---------------------------------------------------------------
 -- 2. EQUIPMENT (child of MINES): 200 machines, EQ-001 to EQ-200
 --    last_inspection_date and next_inspection_due are set in step 4,
 --    after the inspections exist. next_inspection_due gets a placeholder now.
-
+---------------------------------------------------------------
 INSERT INTO equipment
   (equipment_code, mine_id, equipment_name, equipment_type, model_number,
    purchase_date, baseline_interval_days, risk_score, current_status,
@@ -77,10 +81,10 @@ JOIN ranked_mines m ON m.mrn = MOD(t.n - 1, 8) + 1
 ORDER BY t.n;
 COMMIT;
 
-
+---------------------------------------------------------------
 -- 3. EQUIPMENT_INSPECTIONS (child of EQUIPMENT): all 10,000 CSV rows
 --    50 rows per machine, 5 days apart, so (equipment, date) never repeats.
-
+---------------------------------------------------------------
 INSERT INTO equipment_inspections
   (equipment_id, inspection_date, inspector_code, result_status, defect_notes,
    telemetry_temperature_c, rotational_speed_rpm, torque_nm, tool_wear_min, source_udi)
@@ -108,9 +112,9 @@ FROM (
 JOIN equipment e ON e.equipment_code = 'EQ-' || LPAD(x.n, 3, '0');
 COMMIT;
 
-
+---------------------------------------------------------------
 -- 4. Update EQUIPMENT from its real inspections
-
+---------------------------------------------------------------
 UPDATE equipment e
    SET last_inspection_date =
          (SELECT MAX(i.inspection_date)
@@ -128,10 +132,10 @@ UPDATE equipment
               ELSE 'OPERATIONAL' END;
 COMMIT;
 
-
+---------------------------------------------------------------
 -- 5. SAFETY_INCIDENTS (child of MINES and EQUIPMENT): 150 synthetic rows
 --    Every 4th incident has no equipment (equipment_id NULL).
-
+---------------------------------------------------------------
 INSERT INTO safety_incidents
   (mine_id, equipment_id, incident_date, severity_level, incident_category,
    injuries_count, description, data_source)
@@ -177,10 +181,10 @@ JOIN ranked_mines m      ON m.mrn = g.mrn
 JOIN ranked_equipment re ON re.mine_id = m.mine_id AND re.erank = g.erank;
 COMMIT;
 
-
+---------------------------------------------------------------
 -- 6. GRAFANA_ALERT_LOGS (child of EQUIPMENT): one alert per overdue machine
 --    WARNING = 1 to 14 days overdue, CRITICAL = more than 14 (ck_alerts_level_days)
-
+---------------------------------------------------------------
 INSERT INTO grafana_alert_logs (equipment_id, alert_level, days_overdue, alert_status)
 SELECT equipment_id,
        CASE WHEN d <= 14 THEN 'WARNING' ELSE 'CRITICAL' END,
@@ -195,9 +199,9 @@ FROM (
 WHERE d >= 1;
 COMMIT;
 
-
--- 7. Quick results 
-
+---------------------------------------------------------------
+-- 7. Quick results (take your screenshot of these)
+---------------------------------------------------------------
 SELECT 'MINE_TYPES' AS table_name, COUNT(*) AS rows_count FROM mine_types UNION ALL
 SELECT 'MINES',                    COUNT(*) FROM mines UNION ALL
 SELECT 'EQUIPMENT',                COUNT(*) FROM equipment UNION ALL
@@ -210,4 +214,3 @@ SELECT current_status, COUNT(*) AS machines FROM equipment GROUP BY current_stat
 SELECT result_status, COUNT(*) AS inspections FROM equipment_inspections GROUP BY result_status ORDER BY result_status;
 
 SELECT alert_level, COUNT(*) AS alerts FROM grafana_alert_logs GROUP BY alert_level ORDER BY alert_level;
-
