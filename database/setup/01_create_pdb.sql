@@ -8,10 +8,10 @@ CREATE PLUGGABLE DATABASE b_20252sen228_jakes_minehub_db
   FILE_NAME_CONVERT = ('pdbseed', 'b_20252sen228_jakes_minehub_db');
 
 -- Open it
-ALTER PLUGGABLE DATABASE b_228_jakes_minehub_db OPEN;
+ALTER PLUGGABLE DATABASE b_20252sen228_jakes_minehub_db OPEN;
 
 -- Save state so it opens after restart
-ALTER PLUGGABLE DATABASE b_228_jakes_minehub_db SAVE STATE;
+ALTER PLUGGABLE DATABASE b_20252sen228_jakes_minehub_db SAVE STATE;
 
 -- Check
 SHOW PDBS;
