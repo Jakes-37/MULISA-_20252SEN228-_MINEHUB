@@ -2,6 +2,8 @@
 -- Student ID: 20252SEN228
 -- Group: B
 -- Project: MineHub
+-- Script: 03_tablespaces.sql
+-- Run as: SYS in the PDB b_20252sen228_jakes_minehub_db
 
 ALTER SESSION SET CONTAINER = b_20252sen228_jakes_minehub_db;
 
@@ -22,3 +24,5 @@ ALTER USER jakes_admin
   TEMPORARY TABLESPACE minehub_temp
   QUOTA UNLIMITED ON minehub_data
   QUOTA UNLIMITED ON minehub_idx;
+
+SELECT tablespace_name, status, contents FROM dba_tablespaces WHERE tablespace_name LIKE 'MINEHUB%';
