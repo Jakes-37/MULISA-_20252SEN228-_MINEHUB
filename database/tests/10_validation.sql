@@ -9,9 +9,9 @@
 SET LINESIZE 200
 SET PAGESIZE 100
 
-
+---------------------------------------------------------------
 -- 1. Row counts: staging vs tables
-
+---------------------------------------------------------------
 SELECT 'stg_equipment_readings (raw CSV)' AS source_or_table, COUNT(*) AS rows_count FROM stg_equipment_readings UNION ALL
 SELECT 'stg_equipment_clean',                COUNT(*) FROM stg_equipment_clean UNION ALL
 SELECT 'equipment_inspections',              COUNT(*) FROM equipment_inspections UNION ALL
@@ -40,9 +40,9 @@ SELECT (SELECT COUNT(*) FROM stg_equipment_clean c
        (SELECT COUNT(*) - COUNT(DISTINCT source_udi) FROM equipment_inspections)              AS duplicate_udi
 FROM dual;
 
-
+---------------------------------------------------------------
 -- 2. Orphan check: child rows without a parent (every value must be 0)
-
+---------------------------------------------------------------
 SELECT 'mines -> mine_types' AS relationship, COUNT(*) AS orphans
 FROM mines m WHERE NOT EXISTS (SELECT 1 FROM mine_types t WHERE t.mine_type = m.mine_type)
 UNION ALL
@@ -63,9 +63,9 @@ UNION ALL
 SELECT 'grafana_alert_logs -> equipment', COUNT(*)
 FROM grafana_alert_logs g WHERE NOT EXISTS (SELECT 1 FROM equipment e WHERE e.equipment_id = g.equipment_id);
 
-
+---------------------------------------------------------------
 -- 3. All constraints still ENABLED and VALIDATED
-
+---------------------------------------------------------------
 SELECT status, validated, COUNT(*) AS constraints_count
 FROM user_constraints
 WHERE table_name IN ('MINE_TYPES','MINES','EQUIPMENT','EQUIPMENT_INSPECTIONS',
@@ -79,9 +79,9 @@ WHERE table_name IN ('MINE_TYPES','MINES','EQUIPMENT','EQUIPMENT_INSPECTIONS',
                      'SAFETY_INCIDENTS','GRAFANA_ALERT_LOGS')
   AND (status <> 'ENABLED' OR validated <> 'VALIDATED');
 
-
+---------------------------------------------------------------
 -- 4. Join, GROUP BY and subquery tests
-
+---------------------------------------------------------------
 -- Join (3 tables): machines per mine and mine type
 SELECT m.mine_name, t.mine_type, COUNT(e.equipment_id) AS machines
 FROM mines m
