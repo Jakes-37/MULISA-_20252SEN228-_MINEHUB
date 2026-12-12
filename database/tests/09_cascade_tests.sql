@@ -5,36 +5,36 @@
 -- Script: 09_cascade_tests.sql
 -- Run as: jakes_admin in b_20252sen228_jakes_minehub_db
 -- Purpose: demonstrate every delete rule (Task 4) and the key update rule.
-
+-- Every change is rolled back, so your data stays the same.
 
 SET SERVEROUTPUT ON
 SET LINESIZE 200
 
-
+---------------------------------------------------------------
 -- 1. NO ACTION: delete a mine that still has equipment and incidents
 -- EXPECTED ERROR: ORA-02292 integrity constraint violated - child record found
-
+---------------------------------------------------------------
 DELETE FROM mines WHERE mine_code = 'MN-001';
 
-
+---------------------------------------------------------------
 -- 2. NO ACTION: delete a mine type that is used by mines
 -- EXPECTED ERROR: ORA-02292 integrity constraint violated - child record found
-
+---------------------------------------------------------------
 DELETE FROM mine_types WHERE mine_type = 'SURFACE';
 
-
+---------------------------------------------------------------
 -- 3. Key update without ON UPDATE CASCADE (not available in Oracle)
 -- EXPECTED ERROR: ORA-02292 integrity constraint violated - child record found
-
+---------------------------------------------------------------
 UPDATE mines SET mine_id = 99999 WHERE mine_code = 'MN-001';
 
 ROLLBACK;
 
-
+---------------------------------------------------------------
 -- 4. CASCADE and SET NULL: delete one machine
 --    - its inspections and alerts are deleted (ON DELETE CASCADE)
 --    - its incidents stay, with equipment_id set to NULL (ON DELETE SET NULL)
-
+---------------------------------------------------------------
 DECLARE
   v_eq           equipment.equipment_id%TYPE;
   v_code         equipment.equipment_code%TYPE;
@@ -87,11 +87,12 @@ BEGIN
 END;
 /
 
-
+---------------------------------------------------------------
 -- 5. Proof that the rollback restored everything
-
+---------------------------------------------------------------
 SELECT (SELECT COUNT(*) FROM equipment)             AS equipment_rows,
        (SELECT COUNT(*) FROM equipment_inspections) AS inspection_rows,
        (SELECT COUNT(*) FROM safety_incidents)      AS incident_rows,
        (SELECT COUNT(*) FROM grafana_alert_logs)    AS alert_rows
 FROM dual;
+
