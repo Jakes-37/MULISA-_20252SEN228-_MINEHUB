@@ -1,0 +1,104 @@
+<mxGraphModel dx="2609" dy="1462" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" background="light-dark(#ffffff, #121212)" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+    <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontStyle=1;fontSize=18;" value="MINEHUB: ERD (crow&#39;s foot, 3NF)&#xa;Mulisa Israel Jakes | 20252SEN228 | Group B | PDB b_20252sen228_jakes_minehub_db" vertex="1">
+      <mxGeometry height="50" width="1000" x="500" y="20" as="geometry" />
+    </mxCell>
+    <mxCell id="legend" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=10;" value="PK primary key | FK foreign key | UQ unique | UQ* part of the composite unique key (equipment_id, inspection_date) | CK check&#xa;Parent end: || exactly one. Child end: zero or many (crow&#39;s foot + circle). SAFETY_INCIDENTS.equipment_id is optional (null allowed)." vertex="1">
+      <mxGeometry height="40" width="600" x="20" y="450" as="geometry" />
+    </mxCell>
+    <mxCell id="mine_types" parent="1" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;fillColor=#3F4A86;fontColor=#ffffff;strokeColor=#2B3467;" value="MINE_TYPES" vertex="1">
+      <mxGeometry height="110" width="250" x="200" y="600" as="geometry" />
+    </mxCell>
+    <mxCell id="mt_r1" parent="mine_types" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#ffffff;strokeColor=#cccccc;dropTarget=0;collapsible=0;recursiveResize=0;expand=0;fontStyle=0;align=left;spacingLeft=6;verticalAlign=middle;part=1;fontFamily=Courier New;fontSize=11;" value="PK  mine_type&#xa;       type_description&#xa;CK  env_severity_factor" vertex="1">
+      <mxGeometry height="80" width="250" y="30" as="geometry" />
+    </mxCell>
+    <mxCell id="mines" parent="1" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;fillColor=#22746C;fontColor=#ffffff;strokeColor=#16504B;" value="MINES" vertex="1">
+      <mxGeometry height="160" width="250" x="800" y="600" as="geometry" />
+    </mxCell>
+    <mxCell id="m_r1" parent="mines" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#ffffff;strokeColor=#cccccc;dropTarget=0;collapsible=0;recursiveResize=0;expand=0;fontStyle=0;align=left;spacingLeft=6;verticalAlign=middle;part=1;fontFamily=Courier New;fontSize=11;" value="PK  mine_id&#xa;UQ,CK mine_code&#xa;       mine_name&#xa;       location&#xa;FK     mine_type&#xa;CK    status" vertex="1">
+      <mxGeometry height="130" width="250" y="30" as="geometry" />
+    </mxCell>
+    <mxCell id="equipment" parent="1" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;fillColor=#1E6E9C;fontColor=#ffffff;strokeColor=#124B6D;" value="EQUIPMENT" vertex="1">
+      <mxGeometry height="290" width="270" x="1120" y="340" as="geometry" />
+    </mxCell>
+    <mxCell id="eq_r1" parent="equipment" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#ffffff;strokeColor=#cccccc;dropTarget=0;collapsible=0;recursiveResize=0;expand=0;fontStyle=0;align=left;spacingLeft=6;verticalAlign=middle;part=1;fontFamily=Courier New;fontSize=11;" value="PK  equipment_id&#xa;UQ  equipment_code&#xa;FK  mine_id&#xa;       equipment_name&#xa;CK  equipment_type&#xa;       model_number&#xa;       purchase_date&#xa;CK  baseline_interval_days&#xa;CK  risk_score&#xa;CK  current_status&#xa;       last_inspection_date&#xa;CK  next_inspection_due" vertex="1">
+      <mxGeometry height="260" width="270" y="30" as="geometry" />
+    </mxCell>
+    <mxCell id="inspections" parent="1" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;fillColor=#997A38;fontColor=#ffffff;strokeColor=#6E5622;" value="EQUIPMENT_INSPECTIONS" vertex="1">
+      <mxGeometry height="300" width="280" x="1550" y="330" as="geometry" />
+    </mxCell>
+    <mxCell id="insp_r1" parent="inspections" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#ffffff;strokeColor=#cccccc;dropTarget=0;collapsible=0;recursiveResize=0;expand=0;fontStyle=0;align=left;spacingLeft=6;verticalAlign=middle;part=1;fontFamily=Courier New;fontSize=11;" value="PK    inspection_id&#xa;FK,UQ* equipment_id&#xa;UQ*   inspection_date&#xa;      inspector_code&#xa;CK    result_status&#xa;      defect_notes&#xa;CK    telemetry_temperature_c&#xa;CK    rotational_speed_rpm&#xa;CK    torque_nm&#xa;CK    tool_wear_min&#xa;UQ    source_udi" vertex="1">
+      <mxGeometry height="270" width="280" y="30" as="geometry" />
+    </mxCell>
+    <mxCell id="incidents" parent="1" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;fillColor=#9C3927;fontColor=#ffffff;strokeColor=#6E2518;" value="SAFETY_INCIDENTS" vertex="1">
+      <mxGeometry height="280" width="280" x="1550" y="680" as="geometry" />
+    </mxCell>
+    <mxCell id="inc_r1" parent="incidents" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#ffffff;strokeColor=#cccccc;dropTarget=0;collapsible=0;recursiveResize=0;expand=0;fontStyle=0;align=left;spacingLeft=6;verticalAlign=middle;part=1;fontFamily=Courier New;fontSize=11;" value="PK  incident_id&#xa;FK  mine_id&#xa;FK  equipment_id (null)&#xa;     incident_date&#xa;CK  severity_level&#xa;CK  incident_category&#xa;CK  injuries_count&#xa;     description&#xa;CK  data_source" vertex="1">
+      <mxGeometry height="250" width="280" y="30" as="geometry" />
+    </mxCell>
+    <mxCell id="alerts" parent="1" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;fillColor=#553077;fontColor=#ffffff;strokeColor=#361D4E;" value="GRAFANA_ALERT_LOGS" vertex="1">
+      <mxGeometry height="180" width="280" x="1550" y="80" as="geometry" />
+    </mxCell>
+    <mxCell id="al_r1" parent="alerts" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=#ffffff;strokeColor=#cccccc;dropTarget=0;collapsible=0;recursiveResize=0;expand=0;fontStyle=0;align=left;spacingLeft=6;verticalAlign=middle;part=1;fontFamily=Courier New;fontSize=11;" value="PK  alert_id&#xa;FK  equipment_id&#xa;     alert_timestamp&#xa;CK  alert_level&#xa;     days_overdue&#xa;CK  alert_status" vertex="1">
+      <mxGeometry height="150" width="280" y="30" as="geometry" />
+    </mxCell>
+    <mxCell id="e_mines_mine_types" edge="1" parent="1" source="mines" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;endFill=0;startArrow=ERone;startFill=0;strokeWidth=2;" target="mine_types">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="l_mines_mine_types" connectable="0" parent="e_mines_mine_types" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;" value="classifies&#xa;NO ACTION" vertex="1">
+      <mxGeometry relative="1" x="-0.1" as="geometry">
+        <mxPoint as="offset" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_eq_mines" edge="1" parent="1" source="equipment" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;endFill=0;startArrow=ERone;startFill=0;strokeWidth=2;" target="mines">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="l_eq_mines" connectable="0" parent="e_eq_mines" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;" value="houses&#xa;NO ACTION" vertex="1">
+      <mxGeometry relative="1" x="-0.1" as="geometry">
+        <mxPoint as="offset" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_insp_eq" edge="1" parent="1" source="inspections" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;endFill=0;startArrow=ERone;startFill=0;strokeWidth=2;" target="equipment">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="l_insp_eq" connectable="0" parent="e_insp_eq" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;" value="inspected in&#xa;ON DELETE CASCADE" vertex="1">
+      <mxGeometry relative="1" x="-0.1" as="geometry">
+        <mxPoint as="offset" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_alerts_eq" edge="1" parent="1" source="alerts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;endFill=0;startArrow=ERone;startFill=0;strokeWidth=2;" target="equipment">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="l_alerts_eq" connectable="0" parent="e_alerts_eq" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;" value="triggers&#xa;ON DELETE CASCADE" vertex="1">
+      <mxGeometry relative="1" x="-0.1" as="geometry">
+        <mxPoint as="offset" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_inc_mines" edge="1" parent="1" source="incidents" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;endFill=0;startArrow=ERone;startFill=0;strokeWidth=2;" target="mines">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1100" y="830" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="l_inc_mines" connectable="0" parent="e_inc_mines" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;" value="site of&#xa;NO ACTION" vertex="1">
+      <mxGeometry relative="1" x="-0.2" as="geometry">
+        <mxPoint as="offset" />
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="e_inc_eq" edge="1" parent="1" source="incidents" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;endFill=0;startArrow=ERzeroToOne;startFill=0;strokeWidth=2;" target="equipment">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1350" y="830" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="l_inc_eq" connectable="0" parent="e_inc_eq" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=10;" value="involved in&#xa;ON DELETE SET NULL" vertex="1">
+      <mxGeometry relative="1" x="-0.1" as="geometry">
+        <mxPoint as="offset" />
+      </mxGeometry>
+    </mxCell>
+  </root>
+</mxGraphModel>
